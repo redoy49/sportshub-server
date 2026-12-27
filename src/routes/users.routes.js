@@ -5,6 +5,14 @@ const { verifyToken, verifyRole } = require("../middleware/auth");
 
 const router = express.Router();
 
+const DEFAULT_ADMIN_EMAIL = "sportshub@gmail.com";
+const isDefaultAdmin = (email) =>
+  String(email || "").trim().toLowerCase() === DEFAULT_ADMIN_EMAIL;
+const cleanDisplayName = (value) => {
+  const trimmed = String(value || "").trim();
+  return trimmed && trimmed.toLowerCase() !== "unknown" ? trimmed : "";
+};
+
 // Get all users (admin)
 router.get("/users", verifyToken, verifyRole(["admin"]), async (req, res) => {
   try {
@@ -24,9 +32,20 @@ router.get("/users/email/:email", async (req, res) => {
 
     const { users } = getCollections();
     const user = await users.findOne({ email });
-    if (!user) return res.send({ email, name: "Unknown", role: "user" });
+    if (!user) {
+      return res.send({
+        email,
+        name: "",
+        role: isDefaultAdmin(email) ? "admin" : "user",
+      });
+    }
 
-    res.send(user);
+    const role = isDefaultAdmin(email) ? "admin" : user.role || "user";
+    res.send({
+      ...user,
+      name: cleanDisplayName(user.name),
+      role,
+    });
   } catch {
     res.status(500).send({ message: "Internal server error." });
   }
@@ -40,7 +59,8 @@ router.get("/users/:email/role", async (req, res) => {
 
     const { users } = getCollections();
     const user = await users.findOne({ email });
-    res.send({ role: user?.role || "user" });
+    const role = isDefaultAdmin(email) ? "admin" : user?.role || "user";
+    res.send({ role });
   } catch {
     res.status(500).send({ message: "Internal server error." });
   }
@@ -58,21 +78,59 @@ router.get("/users/:id", verifyToken, async (req, res) => {
   }
 });
 
-// Create user OR update lastLogin
+// Update authenticated user's display name
+router.patch("/users/me", verifyToken, async (req, res) => {
+  try {
+    const email = req.decoded?.email;
+    const name = cleanDisplayName(req.body?.name);
+    if (!email) return res.status(400).send({ message: "Email is required." });
+    if (!name) return res.status(400).send({ message: "Name is required." });
+
+    const { users } = getCollections();
+    const now = new Date().toISOString();
+    const role = isDefaultAdmin(email) ? "admin" : "user";
+
+    const result = await users.updateOne(
+      { email },
+      {
+        $set: { name, updatedAt: now },
+        $setOnInsert: { email, role, createdAt: now, lastLogin: now },
+      },
+      { upsert: true }
+    );
+    res.send({ message: "Profile updated", name, result });
+  } catch {
+    res.status(500).send({ message: "Failed to update profile" });
+  }
+});
+
+// Create user OR update lastLogin (backfills missing/"Unknown" name & default admin)
 router.post("/users", async (req, res) => {
   try {
     const { email, name } = req.body;
     const now = new Date().toISOString();
     if (!email) return res.status(400).send({ message: "Email is required" });
 
+    const cleanedName = cleanDisplayName(name);
+    const shouldBeAdmin = isDefaultAdmin(email);
     const { users } = getCollections();
     const existingUser = await users.findOne({ email });
 
     if (existingUser) {
-      const result = await users.updateOne(
-        { email },
-        { $set: { lastLogin: now } }
-      );
+      const updates = { lastLogin: now };
+      const existingName = cleanDisplayName(existingUser.name);
+      if (
+        cleanedName &&
+        (!existingName || existingName.toLowerCase() === "user") &&
+        cleanedName.toLowerCase() !== "user"
+      ) {
+        updates.name = cleanedName;
+      }
+      if (shouldBeAdmin && existingUser.role !== "admin") {
+        updates.role = "admin";
+      }
+
+      const result = await users.updateOne({ email }, { $set: updates });
       return res.send({
         message: "User already exists. Last login updated.",
         updated: true,
@@ -81,9 +139,9 @@ router.post("/users", async (req, res) => {
     }
 
     const result = await users.insertOne({
-      name: name || "Unknown",
+      name: cleanedName,
       email,
-      role: "user",
+      role: shouldBeAdmin ? "admin" : "user",
       createdAt: now,
       lastLogin: now,
     });
