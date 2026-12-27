@@ -33,6 +33,7 @@ sportshub-server/
 | Group | Endpoints | Auth |
 | --- | --- | --- |
 | Users | `POST /users`, `GET /users/email/:email`, `GET /users/:email/role` | Public |
+| Users (me) | `PATCH /users/me` | Token |
 | Users (admin) | `GET /users`, `GET /members`, `DELETE /members/:id` | Token + admin |
 | Courts | `GET /courts` (public), `POST/PATCH/DELETE /courts` | Token + admin for writes |
 | Bookings | `POST /bookings`, `GET /bookings/pending`, `GET /bookings/approved`, `GET /bookings/confirmed`, `PATCH /bookings/confirm/:id`, `DELETE /bookings/:id` | Token |
@@ -41,7 +42,9 @@ sportshub-server/
 | Announcements | `GET /announcements` (token), `POST/PATCH/DELETE /announcements` | Token + admin for writes |
 | Payments | `POST /create-payment-intent`, `POST /save-payment` (token), `GET /payments` | Token + member for history |
 
-Approving a booking automatically upgrades the user's role from `user` to `member` if they are not already a member or admin.
+Approving a booking upgrades the user's role from `user` to `member` if they are not already a member or admin.
+
+`POST /users` backfills missing or placeholder names and Google profile photo URLs on existing records. It also assigns `admin` to `superadmin@gmail.com` by default. Passwords are stored in Firebase Authentication, not in MongoDB.
 
 ## Local setup
 
@@ -68,11 +71,12 @@ npm start        # run with node
 
 ## Seeding sample data
 
-`seed.js` wipes `courts`, `coupons`, and `announcements`, then inserts clean sample records for Narsingdi Sports Club. It leaves `users` alone so admin and member accounts stay intact.
+`seed.js` wipes `courts`, `coupons`, and `announcements`, then inserts sample records for Narsingdi Sports Club. It leaves `users` alone unless you pass `--reset-users`, which keeps the Super Admin account (`superadmin@gmail.com`).
 
 ```bash
 npm run seed                          # replace courts, coupons, announcements
 node seed.js --reset-bookings         # also clear bookings and payments
+node seed.js --reset-users            # reset users and seed Super Admin
 ```
 
 ## Deploying on Vercel
