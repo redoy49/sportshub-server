@@ -26,6 +26,21 @@ const SEED_COURTS = [
     ],
   },
   {
+    name: "Arena Court B (Doubles)",
+    type: "Badminton",
+    price: 900,
+    image:
+      "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=1000&q=80",
+    availableSlots: [
+      "06:00 AM",
+      "07:00 AM",
+      "05:00 PM",
+      "06:00 PM",
+      "07:00 PM",
+      "08:00 PM",
+    ],
+  },
+  {
     name: "Floodlit Hard Court 1",
     type: "Tennis",
     price: 1200,
@@ -38,6 +53,20 @@ const SEED_COURTS = [
       "06:00 PM",
       "07:00 PM",
       "08:00 PM",
+    ],
+  },
+  {
+    name: "Practice Hard Court 2",
+    type: "Tennis",
+    price: 1000,
+    image:
+      "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=1000&q=80",
+    availableSlots: [
+      "07:00 AM",
+      "08:00 AM",
+      "04:00 PM",
+      "05:00 PM",
+      "06:00 PM",
     ],
   },
   {
@@ -55,7 +84,21 @@ const SEED_COURTS = [
     ],
   },
   {
-    name: "Glass Court B",
+    name: "Half-Court Training Bay",
+    type: "Basketball",
+    price: 950,
+    image:
+      "https://images.unsplash.com/photo-1519861531473-9200262188bf?auto=format&fit=crop&w=1000&q=80",
+    availableSlots: [
+      "07:00 AM",
+      "08:00 AM",
+      "05:00 PM",
+      "06:00 PM",
+      "07:00 PM",
+    ],
+  },
+  {
+    name: "Glass Court A",
     type: "Squash",
     price: 900,
     image:
@@ -66,6 +109,20 @@ const SEED_COURTS = [
       "05:00 PM",
       "06:00 PM",
       "07:00 PM",
+    ],
+  },
+  {
+    name: "Glass Court B (Pro)",
+    type: "Squash",
+    price: 1100,
+    image:
+      "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=1000&q=80",
+    availableSlots: [
+      "08:00 AM",
+      "09:00 AM",
+      "06:00 PM",
+      "07:00 PM",
+      "08:00 PM",
     ],
   },
 ];
@@ -86,7 +143,13 @@ const SEED_COUPONS = [
   {
     code: "MORNING10",
     discount: 10,
-    description: "10% off off-peak morning sessions (6 AM – 10 AM).",
+    description: "10% off off-peak morning sessions (6 AM - 10 AM).",
+    createdAt: new Date(),
+  },
+  {
+    code: "NEWPLAYER25",
+    discount: 25,
+    description: "Welcome offer: 25% off your first court reservation.",
     createdAt: new Date(),
   },
 ];
@@ -104,7 +167,50 @@ const SEED_ANNOUNCEMENTS = [
     text: "All courts remain open daily from 6:00 AM to 11:00 PM with free parking.",
     createdAt: new Date(Date.now() - 86400000 * 3),
   },
+  {
+    text: "Bring your office or university squad: book 2+ consecutive slots and apply SQUAD15.",
+    createdAt: new Date(Date.now() - 86400000 * 6),
+  },
 ];
+
+function buildSampleBookings(insertedCourts) {
+  const courtByName = (name) => insertedCourts.find((c) => c.name === name);
+  const now = new Date();
+  const makeDate = (monthsAgo, day) =>
+    new Date(now.getFullYear(), now.getMonth() - monthsAgo, day)
+      .toISOString()
+      .split("T")[0];
+
+  const rows = [
+    { court: "Arena Court A (Indoor)", email: "rahim.narsingdi@example.com", slots: ["07:00 PM", "08:00 PM"], date: makeDate(4, 12), status: "confirmed" },
+    { court: "Floodlit Hard Court 1", email: "farhana.tennis@example.com", slots: ["06:00 PM"], date: makeDate(3, 8), status: "confirmed" },
+    { court: "Main Hoop Arena", email: "tanvir.hoops@example.com", slots: ["06:00 PM", "07:00 PM"], date: makeDate(2, 18), status: "confirmed" },
+    { court: "Arena Court B (Doubles)", email: "nusrat.club@example.com", slots: ["08:00 PM"], date: makeDate(2, 24), status: "confirmed" },
+    { court: "Glass Court B (Pro)", email: "sajib.squash@example.com", slots: ["07:00 PM"], date: makeDate(1, 5), status: "confirmed" },
+    { court: "Arena Court A (Indoor)", email: "rahim.narsingdi@example.com", slots: ["07:00 PM"], date: makeDate(1, 19), status: "confirmed" },
+    { court: "Floodlit Hard Court 1", email: "farhana.tennis@example.com", slots: ["05:00 PM", "06:00 PM"], date: makeDate(0, 6), status: "confirmed" },
+    { court: "Main Hoop Arena", email: "tanvir.hoops@example.com", slots: ["07:00 PM"], date: makeDate(0, 14), status: "approved" },
+    { court: "Arena Court A (Indoor)", email: "nusrat.club@example.com", slots: ["08:00 PM"], date: makeDate(0, 22), status: "pending" },
+    { court: "Practice Hard Court 2", email: "sajib.squash@example.com", slots: ["05:00 PM"], date: makeDate(0, 25), status: "pending" },
+  ];
+
+  return rows
+    .map((r) => {
+      const c = courtByName(r.court);
+      if (!c) return null;
+      return {
+        userEmail: r.email,
+        courtId: String(c._id),
+        courtName: c.type,
+        price: Number(c.price) * r.slots.length,
+        slots: r.slots,
+        date: r.date,
+        status: r.status,
+        createdAt: new Date(),
+      };
+    })
+    .filter(Boolean);
+}
 
 async function seed() {
   const client = new MongoClient(uri, {
@@ -144,8 +250,16 @@ async function seed() {
         db.collection("bookings").deleteMany({}),
         db.collection("payments").deleteMany({}),
       ]);
+      const insertedCourts = SEED_COURTS.map((court, i) => ({
+        ...court,
+        _id: insCourts.insertedIds[i],
+      }));
+      const sampleBookings = buildSampleBookings(insertedCourts);
+      const insBookings = await db
+        .collection("bookings")
+        .insertMany(sampleBookings);
       console.log(
-        `Reset:   ${delBookings.deletedCount} bookings, ${delPayments.deletedCount} payments`
+        `Reset:   ${delBookings.deletedCount} bookings, ${delPayments.deletedCount} payments -> seeded ${insBookings.insertedCount} sample bookings`
       );
     }
   } finally {
