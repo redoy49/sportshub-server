@@ -78,40 +78,48 @@ router.get("/users/:id", verifyToken, async (req, res) => {
   }
 });
 
-// Update authenticated user's display name
+// Update authenticated user's display name (and optional photoURL)
 router.patch("/users/me", verifyToken, async (req, res) => {
   try {
     const email = req.decoded?.email;
     const name = cleanDisplayName(req.body?.name);
+    const image =
+      typeof req.body?.image === "string" ? req.body.image.trim() : "";
     if (!email) return res.status(400).send({ message: "Email is required." });
-    if (!name) return res.status(400).send({ message: "Name is required." });
+    if (!name && !image) {
+      return res.status(400).send({ message: "Name or image is required." });
+    }
 
     const { users } = getCollections();
     const now = new Date().toISOString();
     const role = isDefaultAdmin(email) ? "admin" : "user";
+    const updates = { updatedAt: now };
+    if (name) updates.name = name;
+    if (image) updates.image = image;
 
     const result = await users.updateOne(
       { email },
       {
-        $set: { name, updatedAt: now },
+        $set: updates,
         $setOnInsert: { email, role, createdAt: now, lastLogin: now },
       },
       { upsert: true }
     );
-    res.send({ message: "Profile updated", name, result });
+    res.send({ message: "Profile updated", name, image, result });
   } catch {
     res.status(500).send({ message: "Failed to update profile" });
   }
 });
 
-// Create user OR update lastLogin (backfills missing/"Unknown" name & default admin)
+// Create user OR update lastLogin (backfills missing/"Unknown" name, image & default admin)
 router.post("/users", async (req, res) => {
   try {
-    const { email, name } = req.body;
+    const { email, name, image } = req.body;
     const now = new Date().toISOString();
     if (!email) return res.status(400).send({ message: "Email is required" });
 
     const cleanedName = cleanDisplayName(name);
+    const cleanedImage = typeof image === "string" ? image.trim() : "";
     const shouldBeAdmin = isDefaultAdmin(email);
     const { users } = getCollections();
     const existingUser = await users.findOne({ email });
@@ -125,6 +133,9 @@ router.post("/users", async (req, res) => {
         cleanedName.toLowerCase() !== "user"
       ) {
         updates.name = cleanedName;
+      }
+      if (cleanedImage && !existingUser.image) {
+        updates.image = cleanedImage;
       }
       if (shouldBeAdmin && existingUser.role !== "admin") {
         updates.role = "admin";
@@ -141,6 +152,7 @@ router.post("/users", async (req, res) => {
     const result = await users.insertOne({
       name: cleanedName,
       email,
+      ...(cleanedImage ? { image: cleanedImage } : {}),
       role: shouldBeAdmin ? "admin" : "user",
       createdAt: now,
       lastLogin: now,
