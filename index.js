@@ -379,7 +379,7 @@ async function run() {
       verifyRole(["admin"]),
       async (req, res) => {
         try {
-          const { code, discount } = req.body;
+          const { code, discount, description } = req.body;
 
           if (!code || !discount)
             return res
@@ -387,8 +387,11 @@ async function run() {
               .send({ message: "Coupon code and discount required" });
 
           const newCoupon = {
-            code,
-            discount,
+            code: String(code).trim().toUpperCase(),
+            discount: Number(discount),
+            ...(description?.trim()
+              ? { description: description.trim() }
+              : {}),
             createdAt: new Date(),
           };
 
