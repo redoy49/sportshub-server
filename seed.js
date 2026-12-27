@@ -8,6 +8,65 @@ if (!uri) {
 }
 
 const resetBookings = process.argv.includes("--reset-bookings");
+const resetUsers = process.argv.includes("--reset-users");
+
+const nowIso = (daysAgo = 0) =>
+  new Date(Date.now() - daysAgo * 86400000).toISOString();
+
+const SEED_USERS = [
+  {
+    name: "Club Admin",
+    email: "sportshub@gmail.com",
+    role: "admin",
+    createdAt: nowIso(120),
+    lastLogin: nowIso(0),
+  },
+  {
+    name: "Rahim Uddin",
+    email: "rahim.narsingdi@example.com",
+    role: "member",
+    image:
+      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+    createdAt: nowIso(95),
+    lastLogin: nowIso(1),
+  },
+  {
+    name: "Farhana Akter",
+    email: "farhana.tennis@example.com",
+    role: "member",
+    image:
+      "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80",
+    createdAt: nowIso(80),
+    lastLogin: nowIso(2),
+  },
+  {
+    name: "Tanvir Ahmed",
+    email: "tanvir.hoops@example.com",
+    role: "member",
+    image:
+      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80",
+    createdAt: nowIso(62),
+    lastLogin: nowIso(1),
+  },
+  {
+    name: "Nusrat Jahan",
+    email: "nusrat.club@example.com",
+    role: "member",
+    image:
+      "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=200&q=80",
+    createdAt: nowIso(45),
+    lastLogin: nowIso(0),
+  },
+  {
+    name: "Sajib Hossain",
+    email: "sajib.squash@example.com",
+    role: "user",
+    image:
+      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80",
+    createdAt: nowIso(12),
+    lastLogin: nowIso(0),
+  },
+];
 
 const SEED_COURTS = [
   {
@@ -198,6 +257,7 @@ function buildSampleBookings(insertedCourts) {
     .map((r) => {
       const c = courtByName(r.court);
       if (!c) return null;
+      const paidDate = new Date(`${r.date}T12:00:00Z`);
       return {
         userEmail: r.email,
         courtId: String(c._id),
@@ -206,6 +266,7 @@ function buildSampleBookings(insertedCourts) {
         slots: r.slots,
         date: r.date,
         status: r.status,
+        ...(r.status === "confirmed" ? { paidAt: paidDate } : {}),
         createdAt: new Date(),
       };
     })
@@ -225,7 +286,14 @@ async function seed() {
     await client.connect();
     const db = client.db("sportshub");
 
-    // Always keep users collection intact so admin/member accounts are safe
+    if (resetUsers) {
+      const delUsers = await db.collection("users").deleteMany({});
+      const insUsers = await db.collection("users").insertMany(SEED_USERS);
+      console.log(
+        `Users:   cleared ${delUsers.deletedCount} -> seeded ${insUsers.insertedCount} (kept admin sportshub@gmail.com)`
+      );
+    }
+
     const [delCourts, delCoupons, delAnnouncements] = await Promise.all([
       db.collection("courts").deleteMany({}),
       db.collection("coupons").deleteMany({}),
@@ -258,8 +326,24 @@ async function seed() {
       const insBookings = await db
         .collection("bookings")
         .insertMany(sampleBookings);
+
+      // Seed matching payment receipts for every confirmed booking
+      const payments = sampleBookings
+        .map((b, i) => ({ ...b, _id: insBookings.insertedIds[i] }))
+        .filter((b) => b.status === "confirmed")
+        .map((b, idx) => ({
+          amount: b.price,
+          bookingId: String(b._id),
+          userEmail: b.userEmail,
+          paymentIntentId: `pi_demo_narsingdi_${idx + 1001}`,
+          status: "succeeded",
+          paidAt: b.paidAt || new Date(),
+          createdAt: new Date(),
+        }));
+
+      const insPayments = await db.collection("payments").insertMany(payments);
       console.log(
-        `Reset:   ${delBookings.deletedCount} bookings, ${delPayments.deletedCount} payments -> seeded ${insBookings.insertedCount} sample bookings`
+        `Reset:   ${delBookings.deletedCount} bookings, ${delPayments.deletedCount} payments -> seeded ${insBookings.insertedCount} bookings & ${insPayments.insertedCount} payments`
       );
     }
   } finally {
