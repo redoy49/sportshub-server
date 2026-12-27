@@ -6,8 +6,8 @@ const { verifyToken, verifyRole } = require("../middleware/auth");
 
 const router = express.Router();
 
-// Create Stripe payment intent
-router.post("/create-payment-intent", async (req, res) => {
+// Create Stripe payment intent (protected)
+router.post("/create-payment-intent", verifyToken, async (req, res) => {
   const { amountInCents, bookingId, userEmail } = req.body;
 
   if (!amountInCents || Number.isNaN(Number(amountInCents))) {
@@ -30,8 +30,8 @@ router.post("/create-payment-intent", async (req, res) => {
   }
 });
 
-// Save payment and confirm booking
-router.post("/save-payment", async (req, res) => {
+// Save payment and confirm booking (protected)
+router.post("/save-payment", verifyToken, async (req, res) => {
   const {
     amount,
     bookingId,

@@ -5,8 +5,8 @@ const { verifyToken, verifyRole } = require("../middleware/auth");
 
 const router = express.Router();
 
-// Get all users
-router.get("/users", async (req, res) => {
+// Get all users (admin)
+router.get("/users", verifyToken, verifyRole(["admin"]), async (req, res) => {
   try {
     const { users } = getCollections();
     const list = await users.find().toArray();

@@ -6,7 +6,7 @@ const { verifyToken, verifyRole } = require("../middleware/auth");
 const router = express.Router();
 
 // Create booking (default status: pending)
-router.post("/", async (req, res) => {
+router.post("/", verifyToken, async (req, res) => {
   try {
     const { bookings } = getCollections();
     const booking = {
@@ -21,8 +21,8 @@ router.post("/", async (req, res) => {
   }
 });
 
-// Get bookings with optional filters
-router.get("/", async (req, res) => {
+// Get bookings with optional filters (admin)
+router.get("/", verifyToken, verifyRole(["admin"]), async (req, res) => {
   try {
     const { bookings } = getCollections();
     const { email, status } = req.query;
