@@ -5,7 +5,7 @@ const { verifyToken, verifyRole } = require("../middleware/auth");
 
 const router = express.Router();
 
-const DEFAULT_ADMIN_EMAIL = "sportshub@gmail.com";
+const DEFAULT_ADMIN_EMAIL = "superadmin@gmail.com";
 const isDefaultAdmin = (email) =>
   String(email || "").trim().toLowerCase() === DEFAULT_ADMIN_EMAIL;
 const cleanDisplayName = (value) => {

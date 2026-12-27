@@ -20,8 +20,8 @@ const futureDate = (daysAhead) =>
 
 const SEED_USERS = [
   {
-    name: "Club Admin",
-    email: "sportshub@gmail.com",
+    name: "Super Admin",
+    email: "superadmin@gmail.com",
     role: "admin",
     membershipTier: "admin",
     phone: "+880 1700-000100",
@@ -387,7 +387,7 @@ async function seed() {
       const delUsers = await db.collection("users").deleteMany({});
       const insUsers = await db.collection("users").insertMany(SEED_USERS);
       console.log(
-        `Users:   cleared ${delUsers.deletedCount} -> seeded ${insUsers.insertedCount} (kept admin sportshub@gmail.com)`
+        `Users:   cleared ${delUsers.deletedCount} -> seeded ${insUsers.insertedCount} (kept Super Admin superadmin@gmail.com)`
       );
     }
 
