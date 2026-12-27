@@ -81,4 +81,4 @@ node seed.js --reset-users            # reset users and seed Super Admin
 
 ## Deploying on Vercel
 
-`vercel.json` routes every path to `index.js`, which exports the Express app without calling `app.listen` in production. Add `MONGODB_URI`, `STRIPE_SECRET_KEY`, and your Firebase Admin credentials in the Vercel project settings before deploying.
+`vercel.json` routes every path to `index.js`, which exports the Express app without calling `app.listen` in production. Add `MONGODB_URI`, `STRIPE_SECRET_KEY`, and `FIREBASE_SERVICE_ACCOUNT` (JSON or base64-encoded service account key) in the Vercel project settings before deploying.

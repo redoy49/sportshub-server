@@ -2,6 +2,12 @@ const admin = require("../config/firebase");
 const { getCollections } = require("../config/db");
 
 const verifyToken = async (req, res, next) => {
+  if (!admin.apps.length) {
+    return res
+      .status(503)
+      .send({ message: "Server auth is not configured (missing FIREBASE_SERVICE_ACCOUNT)." });
+  }
+
   const token = req.headers.authorization?.split(" ")[1];
   if (!token) return res.status(401).send("Unauthorized");
 
